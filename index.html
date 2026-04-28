@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Pong - Progetto Liceo</title>
+    <style>
+        body {
+            background-color: #0f0f1a;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        h1 {
+            text-shadow: 0 0 10px #00f2ff;
+            margin-bottom: 10px;
+        }
+
+        canvas {
+            border: 4px solid #00f2ff;
+            box-shadow: 0 0 20px #00f2ff;
+            background-color: #000;
+            border-radius: 8px;
+            cursor: none;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>NEON PONG</h1>
+    <canvas id="pongCanvas" width="800" height="400"></canvas>
+    <p class="instructions">Muovi il mouse per controllare la racchetta sinistra</p>
+
+    <script>
+        const canvas = document.getElementById("pongCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Configurazione Oggetti
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 10,
+            speed: 5,
+            dx: 5,
+            dy: 5,
+            color: "#00f2ff"
+        };
+
+        const paddleHeight = 80;
+        const paddleWidth = 12;
+
+        const player = {
+            x: 10,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            color: "#00f2ff",
+            score: 0
+        };
+
+        const computer = {
+            x: canvas.width - paddleWidth - 10,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            color: "#ff007b",
+            score: 0
+        };
+
+        // Controllo Mouse
+        canvas.addEventListener("mousemove", (e) => {
+            let rect = canvas.getBoundingClientRect();
+            player.y = e.clientY - rect.top - player.height / 2;
+        });
+
+        function drawRect(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = color;
+            ctx.fillRect(x, y, w, h);
+            ctx.shadowBlur = 0; // Reset ombra per performance
+        }
+
+        function drawCircle(x, y, r, color) {
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = color;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2, false);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawText(text, x, y, color) {
+            ctx.fillStyle = color;
+            ctx.font = "45px Arial";
+            ctx.fillText(text, x, y);
+        }
+
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.speed = 5;
+            ball.dx = -ball.dx;
+        }
+
+        function update() {
+            // Movimento palla
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Intelligenza artificiale semplice per il computer
+            computer.y += (ball.y - (computer.y + computer.height / 2)) * 0.1;
+
+            // Rimbalzo pareti (sopra/sotto)
+            if (ball.y + ball.radius > canvas.height || ball.y - ball.radius < 0) {
+                ball.dy *= -1;
+            }
+
+            // Controllo collisioni racchette
+            let paddle = (ball.x < canvas.width / 2) ? player : computer;
+
+            if (collision(ball, paddle)) {
+                // Calcolo dove la palla colpisce la racchetta per cambiare angolo
+                let collidePoint = (ball.y - (paddle.y + paddle.height / 2));
+                collidePoint = collidePoint / (paddle.height / 2);
+                let angleRad = (Math.PI / 4) * collidePoint;
+
+                let direction = (ball.x < canvas.width / 2) ? 1 : -1;
+                ball.dx = direction * ball.speed * Math.cos(angleRad);
+                ball.dy = ball.speed * Math.sin(angleRad);
+                
+                ball.speed += 0.2; // Aumenta velocità a ogni colpo
+            }
+
+            // Punteggio
+            if (ball.x - ball.radius < 0) {
+                computer.score++;
+                resetBall();
+            } else if (ball.x + ball.radius > canvas.width) {
+                player.score++;
+                resetBall();
+            }
+        }
+
+        function collision(b, p) {
+            return b.x + b.radius > p.x && b.x - b.radius < p.x + p.width &&
+                   b.y + b.radius > p.y && b.y - b.radius < p.y + p.height;
+        }
+
+        function render() {
+            // Sfondo
+            ctx.fillStyle = "#0f0f1a";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Linea centrale
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+            ctx.setLineDash([10, 10]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+
+            // Disegno elementi
+            drawText(player.score, canvas.width / 4, canvas.height / 5, "#00f2ff");
+            drawText(computer.score, 3 * canvas.width / 4, canvas.height / 5, "#ff007b");
+            drawRect(player.x, player.y, player.width, player.height, player.color);
+            drawRect(computer.x, computer.y, computer.width, computer.height, computer.color);
+            drawCircle(ball.x, ball.y, ball.radius, ball.color);
+        }
+
+        function game() {
+            update();
+            render();
+        }
+
+        // Loop a 60 FPS
+        setInterval(game, 1000 / 60);
+    </script>
+</body>
+</html>
